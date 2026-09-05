@@ -96,6 +96,7 @@ var (
 
 	// Printer flags.
 	indent      = formatFlagVal("i", "indent", 0, flag.UintVar)
+	semis       = formatFlagVal("", "explicit-semicolons", false, flag.BoolVar)
 	binNext     = formatFlagVal("bn", "binary-next-line", false, flag.BoolVar)
 	caseIndent  = formatFlagVal("ci", "case-indent", false, flag.BoolVar)
 	spaceRedirs = formatFlagVal("sr", "space-redirects", false, flag.BoolVar)
@@ -148,6 +149,7 @@ Parser options:
 Printer options:
 
   -i,  --indent uint       0 for tabs (default), >0 for number of spaces
+       --explicit-semicolons  emit semicolons at command boundaries
   -bn, --binary-next-line  binary ops like && and | may start a line
   -ci, --case-indent       switch cases will be indented
   -sr, --space-redirects   redirect operators will be followed by a space
@@ -220,6 +222,7 @@ For more information and to report bugs, see https://github.com/mvdan/sh.
 		}
 
 		syntax.Indent(indent.val)(printer)
+		syntax.ExplicitSemicolons(semis.val)(printer)
 		syntax.BinaryNextLine(binNext.val)(printer)
 		syntax.SwitchCaseIndent(caseIndent.val)(printer)
 		syntax.SpaceRedirects(spaceRedirs.val)(printer)
@@ -493,6 +496,7 @@ func propsOptions(lang syntax.LangVariant, props editorconfig.Section) (_ syntax
 	}
 	syntax.Indent(size)(printer)
 
+	syntax.ExplicitSemicolons(props.Get("explicit_semicolons") == "true")(printer)
 	syntax.BinaryNextLine(props.Get("binary_next_line") == "true")(printer)
 	syntax.SwitchCaseIndent(propGet(props, "case_indent", "switch_case_indent") == "true")(printer)
 	syntax.SpaceRedirects(props.Get("space_redirects") == "true")(printer)

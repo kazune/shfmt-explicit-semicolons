@@ -31,6 +31,12 @@ func Indent(spaces uint) PrinterOption {
 	return func(p *Printer) { p.indentSpaces = spaces }
 }
 
+// ExplicitSemicolons will emit semicolons at command boundaries, including
+// before line breaks.
+func ExplicitSemicolons(enabled bool) PrinterOption {
+	return func(p *Printer) { p.explicitSemis = enabled }
+}
+
 // BinaryNextLine will make binary operators appear on the next line
 // when a binary command, such as a pipe, or a binary test or arithmetic
 // expression spans multiple lines. A backslash is used where newlines
@@ -266,6 +272,7 @@ func (c *colCounter) Reset(w io.Writer) {
 // printerOptions holds the options set via [PrinterOption].
 type printerOptions struct {
 	indentSpaces   uint
+	explicitSemis  bool
 	binNextLine    bool
 	swtCaseIndent  bool
 	spaceRedirects bool
@@ -1501,7 +1508,8 @@ func (p *Printer) closingComments(coms []Comment) {
 	}
 }
 
-func (p *Printer) stmt(s *Stmt) {
+// stmt prints s and reports whether it ended with a separator of its own.
+func (p *Printer) stmt(s *Stmt) bool {
 	p.wroteSemi = false
 	if s.Negated {
 		p.spacedString("!", s.Pos())
@@ -1522,7 +1530,8 @@ func (p *Printer) stmt(s *Stmt) {
 		}
 	}
 	sep := s.Semicolon.IsValid() && s.Semicolon.Line() > p.line && !p.singleLine
-	if sep || s.Background || s.Coprocess || s.Disown {
+	terminated := sep || s.Background || s.Coprocess || s.Disown
+	if terminated {
 		if sep {
 			p.bslashNewl()
 		} else if !p.minify {
@@ -1541,6 +1550,7 @@ func (p *Printer) stmt(s *Stmt) {
 		p.wantSpace = spaceRequired
 	}
 	p.decLevel()
+	return terminated
 }
 
 func (p *Printer) redirect(r *Redirect) {
@@ -1955,7 +1965,11 @@ func (p *Printer) stmtList(stmts []*Stmt, last []Comment) {
 		}
 		p.advanceLine(pos.Line())
 		p.comments(midComs...)
-		p.stmt(s)
+		terminated := p.stmt(s)
+		if p.explicitSemis && !terminated {
+			p.w.WriteByte(';')
+			p.wroteSemi = true
+		}
 		for _, c := range endComs {
 			// A trailing comment may follow escaped newlines.
 			p.bslashNewlIfWanted(c.Pos())
